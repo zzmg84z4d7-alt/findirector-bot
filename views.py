@@ -38,6 +38,22 @@ START_KB = Kb(inline_keyboard=[[Btn(text="▶️ Начать игру", callbac
                                [Btn(text="📖 Как считается", callback_data="rules")]])
 
 
+# Короткие подписи для кнопок: Telegram обрезает длинный текст
+SHORT = {
+    "fx_down": ["Хедж", "Без хеджа"], "season": ["Нарастить", "Обычный режим"],
+    "slump": ["Лояльность", "Переждать"], "rival": ["Промокампания", "Не реагировать"],
+    "audit": ["Оспорить", "Заплатить"], "supplier": ["2-й поставщик", "Принять цены"],
+    "contract": ["Под контракт", "Стандартно"], "accident": ["Страховка", "За свой счёт"],
+    "wages": ["Автоматизация", "Поднять оклады"], "sanctions": ["Логистика", "Адаптироваться"],
+    "launch": ["Продвижение", "Без рекламы"], "limits": ["Реструктуризация", "Принять условия"],
+}
+NUM = ["1️⃣", "2️⃣", "3️⃣"]
+
+
+def _short(ev, i):
+    return SHORT.get(ev["id"], [c["t"] for c in ev["choices"]])[i]
+
+
 def _tags(ev):
     def dur(n):
         return "навсегда" if n >= 99 else f"{n} кв."
@@ -76,9 +92,10 @@ def play_text(G, D):
         lines.append("⚠️ После кассового разрыва банк держит повышенный спред. Ещё один разрыв — банкротство.")
     lines.append(f"\n{tone} <b>Новость: {ev['title']}</b>\n{ev['text']}\n<i>{_tags(ev)}</i>")
     if ev.get("choices"):
+        lines.append("\n<b>Как реагируем?</b>")
         for i, c in enumerate(ev["choices"]):
-            mark = "✅" if D["ev"] == i else "▫️"
-            lines.append(f"{mark} {c['t']}: {c['note']}")
+            mark = " ✅" if D["ev"] == i else ""
+            lines.append(f"{NUM[i]} <b>{c['t']}</b>{mark}\n     {c['note']}")
     lines.append(
         f"\n<b>Ваше решение</b>\n"
         f"Инвестиции: {D['capex'] or 'нет'} · Кредит: {'без изм.' if D['debt'] == 0 else sg(D['debt'])} · "
@@ -96,9 +113,12 @@ def play_kb(G, D):
     ev = current_event(G)
     rows = []
     if ev.get("choices"):
+        row = []
         for i, c in enumerate(ev["choices"]):
-            cost = f" (−{c['cost']} млн)" if c["cost"] else ""
-            rows.append([Btn(text=("✅ " if D["ev"] == i else "") + c["t"] + cost, callback_data=f"set:ev:{i}")])
+            cost = f" −{c['cost']}" if c["cost"] else ""
+            label = f"{NUM[i]} {_short(ev, i)}{cost}"
+            row.append(Btn(text=("✅ " if D["ev"] == i else "") + label, callback_data=f"set:ev:{i}"))
+        rows.append(row)
 
     def seg(key, title, fmt):
         rows.append([Btn(text=f"— {title} —", callback_data="noop")])
